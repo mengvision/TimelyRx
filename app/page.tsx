@@ -197,10 +197,6 @@ export default function Home() {
   const dashboard = dashboards[month];
   const monthDays = dashboard?.days ?? [];
   const takenCount = monthDays.filter((day) => day.date.startsWith(month) && day.hasDose).length;
-  const monthLogs = monthDays
-    .filter((day) => day.date.startsWith(month))
-    .flatMap((day) => day.records.map((record) => ({ ...record, date: day.date })))
-    .sort((a, b) => new Date(b.takenAt).getTime() - new Date(a.takenAt).getTime());
 
   const dayByDate = new Map<string, DashboardDay>();
   for (const visibleDashboard of Object.values(dashboards)) {
@@ -562,56 +558,6 @@ export default function Home() {
         </section>
 
         {message ? <p className="mt-3 shrink-0 rounded-2xl bg-white px-4 py-3 text-sm font-bold text-cyan-700 shadow-sm">{message}</p> : null}
-
-        <section className="mt-3 flex min-h-0 flex-1 flex-col overflow-hidden rounded-[1.75rem] bg-white shadow-lg shadow-slate-200/60">
-          <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
-            <div>
-              <p className="text-xs font-black text-slate-400">服药日志</p>
-              <h2 className="text-base font-black">上下滑动查看记录</h2>
-            </div>
-            <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-black text-slate-500">
-              {monthLogs.length}条
-            </span>
-          </div>
-          <div className="scroll-area min-h-0 flex-1 overflow-y-auto px-4 pb-4 pt-3">
-            {monthLogs.length > 0 ? (
-              <div className="grid gap-2">
-                {monthLogs.map((record) => (
-                  <div className="flex items-center justify-between gap-3 rounded-2xl bg-slate-50 px-4 py-3" key={record.id}>
-                    <div className="flex items-center gap-3">
-                      <span className="h-3 w-3 rounded-full" style={{ backgroundColor: record.medication.color }} />
-                      <div>
-                        <p className="text-sm font-black text-slate-950">{record.medication.name}</p>
-                        <p className="text-xs font-bold text-slate-400">{formatDateLabel(record.date)}</p>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <div className="text-right">
-                        <p className="text-sm font-black text-slate-700">
-                          {record.amount}
-                          {record.unit}
-                        </p>
-                        <p className="text-xs font-bold text-slate-400">{formatTime(record.takenAt)}</p>
-                      </div>
-                      <button
-                        className="rounded-full bg-rose-50 px-3 py-1 text-xs font-black text-rose-600 disabled:opacity-50"
-                        disabled={isSaving}
-                        onClick={() => void deleteDose(record.id)}
-                        type="button"
-                      >
-                        删除
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="flex h-32 items-center justify-center rounded-2xl bg-slate-50 text-sm font-bold text-slate-400">
-                本月还没有服药记录
-              </div>
-            )}
-          </div>
-        </section>
 
         {showAddMenu ? (
           <div className="fixed inset-0 z-40 flex items-end bg-slate-950/35 px-4 pb-4" onClick={() => setShowAddMenu(false)}>

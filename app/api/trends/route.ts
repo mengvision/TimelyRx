@@ -1,94 +1,71 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 
-function formatDoseAmount(amount: number) {
-  return Number(amount.toFixed(2));
-}
-
-export async function GET(request: Request) {
-  const { searchParams } = new URL(request.url);
-  const metricId = searchParams.get("metricId");
-
+export async function GET() {
   const metrics = await prisma.healthMetric.findMany({
     orderBy: { createdAt: "desc" },
   });
-  const selectedMetric = metricId
-    ? metrics.find((metric) => metric.id === metricId)
-    : metrics[0];
-
-  if (!selectedMetric) {
-    return NextResponse.json({
-      metrics,
-      metric: null,
-      records: [],
-      intervals: [],
-    });
-  }
 
   const records = await prisma.metricRecord.findMany({
-    where: { metricId: selectedMetric.id },
     include: { metric: true },
     orderBy: { measuredAt: "asc" },
   });
 
+  const dateKeys = Array.from(new Set(records.map((record) => record.measuredAt.toISOString()))).sort(
+    (a, b) => new Date(a).getTime() - new Date(b).getTime(),
+  );
   const intervals = [];
-  for (let index = 1; index < records.length; index += 1) {
-    const previous = records[index - 1];
-    const current = records[index];
+  for (let index = 1; index < dateKeys.length; index += 1) {
+    const previousDate = new Date(dateKeys[index - 1]);
+    const currentDate = new Date(dateKeys[index]);
     const doses = await prisma.doseRecord.findMany({
       where: {
         takenAt: {
-          gt: previous.measuredAt,
-          lte: current.measuredAt,
+          gt: previousDate,
+          lte: currentDate,
         },
       },
       include: { medication: true },
       orderBy: { takenAt: "asc" },
     });
 
-    const totals = new Map<
+    const modes = new Map<
       string,
       {
         medicationName: string;
         unit: string;
         color: string;
         amount: number;
+        count: number;
       }
     >();
 
     for (const dose of doses) {
-      const key = `${dose.medicationId}:${dose.unit}`;
-      const currentTotal = totals.get(key) ?? {
+      const key = `${dose.medicationId}:${dose.amount}:${dose.unit}`;
+      const currentMode = modes.get(key) ?? {
         medicationName: dose.medication.name,
         unit: dose.unit,
         color: dose.medication.color,
-        amount: 0,
+        amount: dose.amount,
+        count: 0,
       };
-      currentTotal.amount += dose.amount;
-      totals.set(key, currentTotal);
+      currentMode.count += 1;
+      modes.set(key, currentMode);
     }
 
-    const doseTotals = Array.from(totals.values()).map((item) => ({
-      ...item,
-      amount: formatDoseAmount(item.amount),
-    }));
+    const doseMode =
+      Array.from(modes.values()).sort((a, b) => b.count - a.count || b.amount - a.amount)[0] ?? null;
 
     intervals.push({
-      from: previous.measuredAt,
-      to: current.measuredAt,
-      fromValue: previous.value,
-      toValue: current.value,
-      doseTotals,
-      label:
-        doseTotals.length > 0
-          ? doseTotals.map((dose) => `${dose.medicationName} ${dose.amount}${dose.unit}`).join("；")
-          : "无服药记录",
+      from: previousDate,
+      to: currentDate,
+      doseMode,
+      label: doseMode ? `${doseMode.medicationName} ${doseMode.amount}${doseMode.unit}` : "",
     });
   }
 
   return NextResponse.json({
     metrics,
-    metric: selectedMetric,
     records,
     intervals,
   });

@@ -88,12 +88,30 @@ npm run start
 
 ### 方式三：Docker 部署
 
-后续可以补充 `Dockerfile` 和 `docker-compose.yml`。推荐将 SQLite 数据库目录挂载为持久化卷：
+项目已提供 `Dockerfile`。推荐使用 Docker Compose，并将 SQLite 数据库目录挂载为持久化目录：
 
 ```yaml
-volumes:
-  - ./data:/app/data
+services:
+  timelyrx:
+    build: .
+    container_name: timelyrx
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      DATABASE_URL: "file:/app/data/timelyrx.db"
+      NODE_ENV: "production"
+    volumes:
+      - ./data:/app/data
 ```
+
+启动：
+
+```bash
+docker compose up -d --build
+```
+
+启动后访问 `http://服务器 IP:3000`。容器启动时会自动执行 `prisma migrate deploy`，首次启动会在 `./data/timelyrx.db` 创建 SQLite 数据库。
 
 ## 备份建议
 
