@@ -1,0 +1,67 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model Medication {
+  id            String       @id @default(cuid())
+  name          String
+  defaultDose   Float
+  unit          String
+  color         String       @default("#06b6d4")
+  scheduleTimes String       @default("[]")
+  active        Boolean      @default(true)
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+  doseRecords   DoseRecord[]
+}
+
+model DoseRecord {
+  id           String     @id @default(cuid())
+  medicationId String
+  amount       Float
+  unit         String
+  takenAt      DateTime
+  note         String?
+  createdAt    DateTime   @default(now())
+  medication   Medication @relation(fields: [medicationId], references: [id], onDelete: Cascade)
+
+  @@index([takenAt])
+  @@index([medicationId])
+}
+
+model HealthMetric {
+  id          String         @id @default(cuid())
+  name        String
+  unit        String
+  description String?
+  createdAt   DateTime       @default(now())
+  records     MetricRecord[]
+}
+
+model MetricRecord {
+  id         String       @id @default(cuid())
+  metricId   String
+  value      Float
+  measuredAt DateTime
+  note       String?
+  createdAt  DateTime     @default(now())
+  metric     HealthMetric @relation(fields: [metricId], references: [id], onDelete: Cascade)
+
+  @@index([measuredAt])
+  @@index([metricId])
+}
+
+model Appointment {
+  id        String   @id @default(cuid())
+  title     String
+  visitAt   DateTime
+  note      String?
+  createdAt DateTime @default(now())
+
+  @@index([visitAt])
+}
